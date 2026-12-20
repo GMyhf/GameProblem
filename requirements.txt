@@ -1,0 +1,3 @@
+# 本项目运行只依赖 Python 标准库（含 tkinter），不需要安装第三方包。
+# 已在 Windows + Python 3.14.7（Tk 9.0）下测试。
+# 如果当前环境的 Python 安装包没有附带 tkinter，请先安装带 Tcl/Tk 的 Python。

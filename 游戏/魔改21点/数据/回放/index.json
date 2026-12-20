@@ -1,0 +1,392 @@
+[
+  {
+    "id": "20261220-205314-055801-864f61",
+    "file": "20261220-205314-055801-864f61.json.gz",
+    "saved_at": "2026-12-20T20:53:14.055",
+    "rounds": 6,
+    "winners": [
+      "GPT 2"
+    ],
+    "final_ranks": {
+      "0": 3,
+      "1": 1,
+      "2": 2,
+      "3": 3
+    },
+    "players": [
+      {
+        "index": 0,
+        "name": "GPT 1",
+        "is_human": false
+      },
+      {
+        "index": 1,
+        "name": "GPT 2",
+        "is_human": false
+      },
+      {
+        "index": 2,
+        "name": "GPT 3",
+        "is_human": false
+      },
+      {
+        "index": 3,
+        "name": "GPT 4",
+        "is_human": false
+      }
+    ],
+    "frame_count": 261,
+    "game_over": true
+  },
+  {
+    "id": "20261220-204810-080228-dd4c51",
+    "file": "20261220-204810-080228-dd4c51.json.gz",
+    "saved_at": "2026-12-20T20:48:10.080",
+    "rounds": 7,
+    "winners": [
+      "玩家"
+    ],
+    "final_ranks": {
+      "0": 1,
+      "1": 3,
+      "2": 2,
+      "3": 4
+    },
+    "players": [
+      {
+        "index": 0,
+        "name": "玩家",
+        "is_human": true
+      },
+      {
+        "index": 1,
+        "name": "DeepSeek 2",
+        "is_human": false
+      },
+      {
+        "index": 2,
+        "name": "DeepSeek 3",
+        "is_human": false
+      },
+      {
+        "index": 3,
+        "name": "DeepSeek 4",
+        "is_human": false
+      }
+    ],
+    "frame_count": 279,
+    "game_over": true
+  },
+  {
+    "id": "20261220-172149-914028-dce460",
+    "file": "20261220-172149-914028-dce460.json.gz",
+    "saved_at": "2026-12-20T17:21:49.914",
+    "rounds": 7,
+    "winners": [
+      "GPT 1"
+    ],
+    "final_ranks": {
+      "0": 1,
+      "1": 2,
+      "2": 3,
+      "3": 4
+    },
+    "players": [
+      {
+        "index": 0,
+        "name": "GPT 1",
+        "is_human": false
+      },
+      {
+        "index": 1,
+        "name": "GPT 2",
+        "is_human": false
+      },
+      {
+        "index": 2,
+        "name": "DeepSeek 3",
+        "is_human": false
+      },
+      {
+        "index": 3,
+        "name": "DeepSeek 4",
+        "is_human": false
+      }
+    ],
+    "frame_count": 300,
+    "game_over": true
+  },
+  {
+    "id": "20261220-024934-578805-dc9aef",
+    "file": "20261220-024934-578805-dc9aef.json.gz",
+    "saved_at": "2026-12-20T02:49:34.578",
+    "rounds": 7,
+    "winners": [
+      "玩家"
+    ],
+    "final_ranks": {
+      "0": 1,
+      "1": 4,
+      "2": 3,
+      "3": 2
+    },
+    "players": [
+      {
+        "index": 0,
+        "name": "玩家",
+        "is_human": true
+      },
+      {
+        "index": 1,
+        "name": "DeepSeek 2",
+        "is_human": false
+      },
+      {
+        "index": 2,
+        "name": "DeepSeek 3",
+        "is_human": false
+      },
+      {
+        "index": 3,
+        "name": "DeepSeek 4",
+        "is_human": false
+      }
+    ],
+    "frame_count": 248,
+    "game_over": true
+  },
+  {
+    "id": "20261219-215811-992046-62093b",
+    "file": "20261219-215811-992046-62093b.json.gz",
+    "saved_at": "2026-12-19T21:58:11.992",
+    "rounds": 7,
+    "winners": [
+      "玩家"
+    ],
+    "final_ranks": {
+      "0": 1,
+      "1": 2,
+      "2": 4,
+      "3": 3
+    },
+    "players": [
+      {
+        "index": 0,
+        "name": "玩家",
+        "is_human": true
+      },
+      {
+        "index": 1,
+        "name": "DeepSeek 2",
+        "is_human": false
+      },
+      {
+        "index": 2,
+        "name": "DeepSeek 3",
+        "is_human": false
+      },
+      {
+        "index": 3,
+        "name": "DeepSeek 4",
+        "is_human": false
+      }
+    ],
+    "frame_count": 316,
+    "game_over": true
+  },
+  {
+    "id": "20261219-205251-008297-ca21d2",
+    "file": "20261219-205251-008297-ca21d2.json.gz",
+    "saved_at": "2026-12-19T20:52:51.008",
+    "rounds": 6,
+    "winners": [
+      "玩家"
+    ],
+    "final_ranks": {
+      "0": 1,
+      "1": 2,
+      "2": 2,
+      "3": 2
+    },
+    "players": [
+      {
+        "index": 0,
+        "name": "玩家",
+        "is_human": true
+      },
+      {
+        "index": 1,
+        "name": "DeepSeek 2",
+        "is_human": false
+      },
+      {
+        "index": 2,
+        "name": "DeepSeek 3",
+        "is_human": false
+      },
+      {
+        "index": 3,
+        "name": "DeepSeek 4",
+        "is_human": false
+      }
+    ],
+    "frame_count": 255,
+    "game_over": true
+  },
+  {
+    "id": "20261219-204344-976634-9691ff",
+    "file": "20261219-204344-976634-9691ff.json.gz",
+    "saved_at": "2026-12-19T20:43:44.976",
+    "rounds": 5,
+    "winners": [
+      "DeepSeek 3"
+    ],
+    "final_ranks": {
+      "0": 2,
+      "1": 2,
+      "2": 1,
+      "3": 2
+    },
+    "players": [
+      {
+        "index": 0,
+        "name": "DeepSeek 1",
+        "is_human": false
+      },
+      {
+        "index": 1,
+        "name": "DeepSeek 2",
+        "is_human": false
+      },
+      {
+        "index": 2,
+        "name": "DeepSeek 3",
+        "is_human": false
+      },
+      {
+        "index": 3,
+        "name": "DeepSeek 4",
+        "is_human": false
+      }
+    ],
+    "frame_count": 184,
+    "game_over": true
+  },
+  {
+    "id": "20261219-202428-580279-828b9b",
+    "file": "20261219-202428-580279-828b9b.json.gz",
+    "saved_at": "2026-12-19T20:24:28.580",
+    "rounds": 7,
+    "winners": [
+      "DeepSeek 3"
+    ],
+    "final_ranks": {
+      "0": 4,
+      "1": 3,
+      "2": 1,
+      "3": 2
+    },
+    "players": [
+      {
+        "index": 0,
+        "name": "DeepSeek 1",
+        "is_human": false
+      },
+      {
+        "index": 1,
+        "name": "DeepSeek 2",
+        "is_human": false
+      },
+      {
+        "index": 2,
+        "name": "DeepSeek 3",
+        "is_human": false
+      },
+      {
+        "index": 3,
+        "name": "DeepSeek 4",
+        "is_human": false
+      }
+    ],
+    "frame_count": 232,
+    "game_over": true
+  },
+  {
+    "id": "20261219-200510-549544-626416",
+    "file": "20261219-200510-549544-626416.json.gz",
+    "saved_at": "2026-12-19T20:05:10.549",
+    "rounds": 8,
+    "winners": [
+      "DeepSeek-V4.1-Flash-1214 Max 2"
+    ],
+    "final_ranks": {
+      "0": 3,
+      "1": 1,
+      "2": 4,
+      "3": 2
+    },
+    "players": [
+      {
+        "index": 0,
+        "name": "DeepSeek-V4.1-Flash-1214 Max 1",
+        "is_human": false
+      },
+      {
+        "index": 1,
+        "name": "DeepSeek-V4.1-Flash-1214 Max 2",
+        "is_human": false
+      },
+      {
+        "index": 2,
+        "name": "DeepSeek-V4.1-Flash-1214 Max 3",
+        "is_human": false
+      },
+      {
+        "index": 3,
+        "name": "DeepSeek-V4.1-Flash-1214 Max 4",
+        "is_human": false
+      }
+    ],
+    "frame_count": 277,
+    "game_over": true
+  },
+  {
+    "id": "20261219-191433-436337-8ba229",
+    "file": "20261219-191433-436337-8ba229.json.gz",
+    "saved_at": "2026-12-19T19:14:33.436",
+    "rounds": 8,
+    "winners": [
+      "AI 4"
+    ],
+    "final_ranks": {
+      "0": 2,
+      "1": 4,
+      "2": 3,
+      "3": 1
+    },
+    "players": [
+      {
+        "index": 0,
+        "name": "AI 1",
+        "is_human": false
+      },
+      {
+        "index": 1,
+        "name": "AI 2",
+        "is_human": false
+      },
+      {
+        "index": 2,
+        "name": "AI 3",
+        "is_human": false
+      },
+      {
+        "index": 3,
+        "name": "AI 4",
+        "is_human": false
+      }
+    ],
+    "frame_count": 240,
+    "game_over": true
+  }
+]

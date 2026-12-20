@@ -1,0 +1,457 @@
+"""Astra 第 2 版。仅供对照，游戏不加载。"""
+
+from collections import deque
+from dataclasses import dataclass
+from functools import lru_cache
+
+
+@dataclass(frozen=True)
+class Policy:
+    """根据场上存活人数选择，不依赖座位类型或对手的私有计划。"""
+
+    safety: float  # 理想敌距占圈地步数的比例
+    retreat: int   # 提前多少步寻找更安全的封口
+    chase: int     # 按对手轨迹长度增加拦截半径的上限
+    pressure: int  # 相对对手最短回程的追击余量
+    travel: float  # 穿过己方领地到出发点的时间成本
+    opening: float  # 开局第一条边占棋盘边长的软上限
+
+
+POLICIES = {
+    # 双人对攻，三人允许转移到空旷区域，四人缩短起步以免多面受敌。
+    2: Policy(.40, 5, 14, 0, 1, 1),
+    3: Policy(.50, 5, 8, -1, .8, .26),
+    4: Policy(.52, 3, 8, 0, 1.1, .18),
+}
+
+
+def distance(a, b):
+    return abs(a[0] - b[0]) + abs(a[1] - b[1])
+
+
+def path_to(parent, cell):
+    path = []
+    while parent[cell] is not None:
+        path.append(cell)
+        cell = parent[cell]
+    return path[::-1]
+
+
+def frontier(start, owned, steps, b):
+    """在连通领地内找近端边界、远端拐角，保存到各起点的最短路。"""
+    parent = {start: None}
+    queue = deque([start])
+    edges = []
+    while queue:
+        cell = queue.popleft()
+        x, y = cell
+        exits = []
+        for dx, dy in steps:
+            other = x + dx, y + dy
+            if other in owned:
+                if other not in parent:
+                    parent[other] = cell
+                    queue.append(other)
+            elif 1 <= other[0] <= b and 1 <= other[1] <= b:
+                exits.append((dx, dy))
+        if exits:
+            edges.append((cell, exits))
+    corners = [edge for edge in edges if len(edge[1]) > 1]
+    anchors = dict(edges[:2] + corners[:3])
+    if edges:
+        for dx, dy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
+            cell, exits = max(edges, key=lambda e: dx * e[0][0] + dy * e[0][1])
+            anchors[cell] = exits
+    return parent, anchors
+
+
+def plan_loop(game, me, enemies, owned, directions, remaining):
+    """枚举矩形的两个绕行方向。已有的边可以直接作为封口，减少暴露时间。"""
+    b = game.b
+    policy = POLICIES[len(enemies)+1]
+    parent, anchors = frontier(me.piece, owned, directions.values(), b)
+    if not anchors:
+        return None
+
+    # 前缀和计算矩形收益，夺取敌方土地同时降低对方得分。
+    sums = [[0] * (b + 1) for _ in range(b + 1)]
+    for x in range(1, b + 1):
+        row, prev = sums[x], sums[x - 1]
+        total = 0
+        for y in range(1, b + 1):
+            label = game.board.get((x, y))
+            total += 1 if not label else (0 if label[0] == me.index else 1.8)
+            row[y] = prev[y] + total
+
+    bits, board, border = geometry(b)
+    own_mask = sum(bits[c] for c in owned)
+    other_mask = sum(bits[c] for c in game.board if c not in owned)
+    cap_mask = sum(bits[e.capital] for e in enemies)
+    checked = set()
+    best = 0
+    result = None
+    limit = min(remaining, int(b * (2.3 - 0.23 * len(enemies))))
+    sizes = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 18, 21, 24, 28, 33, 39, 46]
+    for anchor, exits in anchors.items():
+        approach = path_to(parent, anchor)
+        travel = len(approach)
+        if travel + 2 > remaining:
+            continue
+        ax, ay = anchor
+        for dx, dy in exits:
+            # 第一条边从己方领地向外延伸，第二条边垂直于第一条。
+            depth = (b - ax if dx > 0 else ax - 1) if dx else (b - ay if dy > 0 else ay - 1)
+            for sign in (1, -1):
+                sx, sy = sign * dy, sign * dx
+                width = (b - ax if sx > 0 else ax - 1) if sx else (b - ay if sy > 0 else ay - 1)
+                if width < 1:
+                    continue
+                # 沿地基扫描，回程只需走到最近的连续己方格。
+                base = 0
+                while base < width and (ax + sx*(base+1), ay + sy*(base+1)) in owned:
+                    base += 1
+                spans = sorted(({n for n in sizes if n < width} | {width, base}) - {0})
+                for d in sorted({s for s in sizes if s <= depth} | {depth}):
+                    if d > depth or 2*d + 1 > limit:
+                        break
+                    fx, fy = ax + dx*d, ay + dy*d
+                    if (fx, fy) in owned:
+                        break
+                    for w in spans:
+                        length = 2*d + w + max(0, w-base)
+                        if length > limit or length + travel > remaining:
+                            break
+                        tx, ty = fx + sx*w, fy + sy*w
+                        x0, x1 = min(ax, tx), max(ax, tx)
+                        y0, y1 = min(ay, ty), max(ay, ty)
+                        gain = (sums[x1][y1] - sums[x0-1][y1]
+                                - sums[x1][y0-1] + sums[x0-1][y0-1])
+                        if gain <= 0:
+                            continue
+                        risk = 1.0
+                        for enemy in enemies:
+                            ex, ey = enemy.piece
+                            gap = max(x0-ex, ex-x1, 0) + max(y0-ey, ey-y1, 0)
+                            cx, cy = enemy.capital
+                            if x0 <= cx <= x1 and y0 <= cy <= y1:
+                                gain += 2*b if gap > 5 else 0
+                            # 不让远处的敌人与近处的敌人产生同样的风险惩罚。
+                            margin = max(3, policy.safety * length)
+                            risk = min(risk, 0.055 + 0.945 * min(1, gap / margin)**2)
+                        value = gain * risk / (length + travel*policy.travel + 5)
+                        if len(owned) == 1:
+                            value *= min(1, b*policy.opening/d)**1.5
+                        if value <= best * .86:
+                            continue
+                        route = []
+                        x, y = anchor
+                        for vx, vy, count in ((dx, dy, d), (sx, sy, w),
+                                              (-dx, -dy, d), (-sx, -sy, max(0, w-base))):
+                            for _ in range(count):
+                                x, y = x + vx, y + vy
+                                route.append((x, y))
+                                if (x, y) in owned:
+                                    break
+                            if (x, y) in owned:
+                                break
+                        if len(route) < length:
+                            # 凹形边界常常不必绕完矩形。按真正的首次封口点重新计分。
+                            key = (anchor, route[0], len(route), route[-1], route[len(route)//2])
+                            if key in checked:
+                                continue
+                            checked.add(key)
+                            length_actual = len(route)
+                            wall = own_mask | sum(bits[c] for c in route[:-1])
+                            new = filled(wall, board, border, b+1) & ~own_mask
+                            gain_actual = (new.bit_count() + .8*(new & other_mask).bit_count()
+                                           + 2*b*(new & cap_mask).bit_count())
+                            gap = min(distance(c, e.piece) for e in enemies for c in route)
+                            safe = 0.055 + 0.945 * min(1, gap / max(3, policy.safety*length_actual))**2
+                            value = gain_actual * safe / (length_actual + travel*policy.travel + 5)
+                        if value <= best:
+                            continue
+                        best = value
+                        result = approach + route, travel
+    return result
+
+
+@lru_cache(maxsize=21)
+def geometry(b):
+    """每行多留一位，左右平移不会串行。缓存只包含棋盘几何信息。"""
+    bits = {(x, y): 1 << ((y-1)*(b+1)+x-1)
+            for y in range(1, b+1) for x in range(1, b+1)}
+    return bits, sum(bits.values()), sum(v for (x, y), v in bits.items()
+                                          if x in (1, b) or y in (1, b))
+
+
+def filled(walls, board, border, stride):
+    """从四边并行扩散，返回墙和被包围区域的并集。"""
+    free = board ^ walls
+    seen = free & border
+    while True:
+        more = seen | (free & ((seen >> 1) | (seen << 1) | (seen << stride) | (seen >> stride)))
+        if more == seen:
+            return board ^ seen
+        seen = more
+
+
+def return_path(game, me, enemies, owned, trail, home, budget):
+    """中途改道后，比较不同封口点和转弯顺序，尽可能把拦截路径围成地。"""
+    x, y = pos = me.piece
+    back = distance(pos, home)
+    if back <= 1 or not owned:
+        return [home]
+    limit = max(back, min(budget, back+10))
+    # 限制候选点数，覆盖离当前棋子最近的边界及四端。
+    candidates = [c for c in owned if distance(pos, c) <= limit]
+    ends = {home}
+    for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+        ends.add(max(candidates, key=lambda c: dx*c[0] + dy*c[1] - .1*distance(c, pos)))
+    bits, board, border = geometry(game.b)
+    walls = sum(bits[c] for c in owned) | sum(bits[c] for c in trail)
+    others = sum(bits[c] for c in game.board if game.board[c][0] != me.index)
+    capitals = sum(bits[e.capital] for e in enemies)
+    best, route = -float("inf"), None
+    tested = set()
+    for tx, ty in sorted(ends):
+        bends = [((tx, y),), ((x, ty),)]
+        # 时间允许时，绕到原轨迹外侧再折返，直线也能围出长条领土。
+        extension = (limit-distance(pos, (tx, ty)))//2
+        if extension > 0:
+            for px in (max(1, min(x, tx)-extension), min(game.b, max(x, tx)+extension)):
+                if px not in (x, tx) and y != ty:
+                    bends.append(((px, y), (px, ty)))
+            for py in (max(1, min(y, ty)-extension), min(game.b, max(y, ty)+extension)):
+                if py not in (y, ty) and x != tx:
+                    bends.append(((x, py), (tx, py)))
+        for pivots in bends:
+            u, v = pos
+            path = []
+            extra = 0
+            for a, b in (*pivots, (tx, ty)):
+                while (u, v) != (a, b):
+                    u += (a > u) - (a < u)
+                    v += (b > v) - (b < v)
+                    path.append((u, v))
+                    if (u, v) in owned:
+                        break
+                    extra |= bits[u, v]
+                if (u, v) in owned:
+                    break
+            key = extra, len(path)
+            if key in tested:
+                continue
+            tested.add(key)
+            result = filled(walls | extra, board, border, game.b+1)
+            gain = (result & ~walls).bit_count() + (others & result).bit_count()
+            risk = min((distance(e.piece, c) for e in enemies for c in path[:-1]), default=100)
+            value = gain + 500*(result & capitals).bit_count() - 2.5*len(path)
+            value -= max(0, len(path)-risk) * 5
+            if value > best:
+                best, route = value, path
+    return route
+
+
+def commit(me, path, approach, directions):
+    lookup = {delta: a for a, delta in directions.items()}
+    me.ai_plan = [(lookup[(q[0]-p[0], q[1]-p[1])], q)
+                  for p, q in zip([me.piece] + path, path)]
+    me.ai_plan_loop_start = approach
+    me.ai_plan_index = 1
+    return me.ai_plan[0][0]
+
+
+def last_move(game, index, enemies, directions):
+    """单挑时枚举全部行动组合；多人局按当前局面比较单步净得分。"""
+    choices = (None, *directions)
+
+    def evaluate(action):
+        margins = []
+        for reply in choices if len(enemies) == 1 else (None,):
+            sim = game.clone()
+            sim.resolve_round({index: action, enemies[0].index: reply})
+            if not sim.players[index].alive:
+                margins.append(-game.b**2 - 1)
+            else:
+                rival = max((sim.land_count(e.index) for e in enemies
+                             if sim.players[e.index].alive), default=-game.b**2)
+                margins.append(sim.land_count(index) - rival)
+        # 有保胜走法时绝不冒险；其次比较胜负组合数及平均分差。
+        worst = min(margins)
+        return (worst > 0, worst >= 0, sum((m > 0)-(m < 0) for m in margins),
+                sum(margins), worst, margins[0])
+
+    return max(choices, key=evaluate)
+
+
+def choose_astra_action(game, index, directions):
+    me = game.players[index]
+    pos, cap = me.piece, me.capital
+    enemies = [p for p in game.players if p.alive and p.index != index]
+    if not enemies or game.game_over:
+        return None
+    alive = len(enemies) + 1
+    policy = POLICIES[alive]
+    remaining = game.t - game.round_no + 1
+    if me.astra_alive != alive:
+        divert_action(me, None)
+        me.astra_alive = alive
+    if remaining == 1:
+        return divert_action(me, last_move(game, index, enemies, directions))
+    moves = {(pos[0]+dx, pos[1]+dy): a for a, (dx, dy) in directions.items()}
+    legal = [c for c in moves if 1 <= c[0] <= game.b and 1 <= c[1] <= game.b]
+    lands = [set() for _ in game.players]
+    owned = lands[index]
+    trails = [[] for _ in game.players]
+    for c, (owner, kind) in game.board.items():
+        if kind == "temp":
+            trails[owner].append(c)
+        else:
+            lands[owner].add(c)
+    trail = trails[index]
+    duel = len(enemies) == 1
+
+    def first(enemy):
+        return (index < enemy.index) == (game.round_no % 2 == 1)
+
+    def divert(cell):
+        return divert_action(me, moves.get(cell))
+
+    def towards(target, safe=False):
+        def key(c):
+            danger = sum(distance(c, e.piece) <= 1 for e in enemies)
+            return (distance(c, target), danger, c not in owned if safe else c in trail,
+                    game.board.get(c) is None)
+        return min(legal, key=key)
+
+    # 临时线被碰到前是否来得及封口？同距时要考虑本回合先后手。
+    home = min(owned, key=lambda c: distance(pos, c), default=cap) if trail else pos
+    back = distance(pos, home)
+    danger = float("inf")
+    cuts = []
+    # 越界可以立刻传送回王城。仅在紧急回防、能显著缩短路程时牺牲临时线。
+    x, y = pos
+    edge_steps, edge_action = min((x, "L"), (y, "D"), (game.b+1-x, "R"), (game.b+1-y, "U"))
+    defense = []
+    raids = []
+    for e in enemies:
+        line = trails[e.index]
+        # 在对手回城之前，能否走到王城并把它转正？同时考虑从边界回城。
+        d = distance(pos, e.capital)
+        if 0 < d <= game.b//3 and owned and d < remaining:
+            ex, ey = e.piece
+            recall = min(ex, ey, game.b+1-ex, game.b+1-ey)
+            bank_dist = min(distance(c, e.capital) for c in owned)
+            turns = d + bank_dist
+            intercept = distance(e.piece, e.capital)
+            if turns <= remaining and (turns < recall+min(d, 4) and intercept > turns+1):
+                raids.append((turns, e.capital))
+        if trail:
+            gap = min(distance(e.piece, c) for c in trail)
+            danger = min(danger, gap + int(first(e) if gap % 2 else not first(e)))
+        if line:
+            target = min(line, key=lambda c: distance(c, pos))
+            steps = distance(target, pos)
+            near_cap = min(distance(c, cap) for c in line)
+            # 对方最快封口时间。短于拦截路程时避免追逐即将消失的线。
+            bank = min((distance(e.piece, c) for c in lands[e.index]), default=float("inf"))
+            if near_cap <= 2 or (near_cap <= game.b//5 and (len(line) >= 8
+                                  or distance(e.piece, cap) <= 5)):
+                defense.append((near_cap, steps, target, bank))
+            reach = max(bank + policy.pressure, min(policy.chase, len(line)//2))
+            if duel:
+                # 临近封口时，先比较双方到达对方临时线的时间；优先打断长线。
+                if len(line) >= 10 and bank >= 5:
+                    reach = max(reach, min(game.b//2, bank + 3))
+                if steps > bank and bank <= 3:
+                    reach = min(reach, bank+1)
+            if steps == 1 or (steps <= reach and len(line) >= 4 and steps <= remaining):
+                cuts.append((steps == 1, len(line) - 4*steps, target))
+
+    # 已踩中王城时争取尽快转正。若王城在圈内，也要优先完成最后一步。
+    if trail and back == 1 and (defense or cuts):
+        if any(e.capital in trail or distance(e.capital, pos) <= len(trail) for e in enemies):
+            enclosed = game._enclosed_cells(owned.union(trail))
+            if any(e.capital in trail or e.capital in enclosed for e in enemies):
+                return divert(home)
+    if trail and any(e.capital in trail for e in enemies) and (not defense or back == 1):
+        return divert(towards(home, True))
+    if defense:
+        near_cap, steps, target, bank = min(defense)
+        # 对方来不及封口时，先收下一步之遥的大圈，避免无谓弃地。
+        if back == 1 and len(trail) >= 8 and near_cap > 2 and steps + 2 < bank:
+            return divert(home)
+        if edge_steps + near_cap + 2 < steps and edge_steps < remaining:
+            return divert_action(me, edge_action)
+        return divert(towards(target))
+    if raids:
+        turns, castle = min(raids)
+        if turns < danger:
+            return divert(towards(castle))
+    if cuts:
+        immediate, _, target = max(cuts)
+        if not immediate and back == 1 and len(trail) >= 6:
+            return divert(home)
+        steps = distance(pos, target)
+        finish = len(me.ai_plan)-me.ai_plan_index if trail and me.ai_plan else float("inf")
+        if immediate or (steps < danger and not (duel and finish <= min(steps, danger-1))):
+            return divert(towards(target))
+    if game.board.get(cap) != (index, "all"):
+        return divert(towards(cap, True))
+
+    # 敌方离城且我方领土已贴近王城时，两步即可完成占领。
+    if not trail:
+        for e in enemies:
+            if e.capital in legal and distance(e.piece, e.capital) > 2:
+                return divert(e.capital)
+
+    plan = me.ai_plan
+    i = me.ai_plan_index
+    if plan and (i >= len(plan) or (i and plan[i-1][1] != pos)
+                 or (i < me.ai_plan_loop_start and plan[i][1] not in owned)
+                 or (i >= me.ai_plan_loop_start and plan[-1][1] not in owned)):
+        plan = me.ai_plan = None
+    if remaining < back:
+        leader = max(enemies, key=lambda p: len(lands[p.index]) + len(trails[p.index]))
+
+        def swing(c):
+            label = game.board.get(c)
+            if not label:
+                return 1
+            if label[0] == index:
+                return 0
+            return 2 + int(label[0] == leader.index)
+        return divert(max(legal, key=swing))
+    if trail and (not plan or (danger <= back + policy.retreat and len(plan)-i > max(back, danger-1))):
+        if back < 2:
+            return divert(towards(home, True))
+        path = return_path(game, me, enemies, owned, trail, home, min(remaining, danger-1))
+        return commit(me, path, 0, directions)
+    if not plan:
+        loop = plan_loop(game, me, enemies, owned, directions, remaining)
+        if loop:
+            path, approach = loop
+            return commit(me, path, approach, directions)
+        # 剩余时间不足一圈时，争夺最近的可得分格。
+        targets = game._all_cells_set - owned - set(trail)
+        if not targets:
+            return divert(pos)
+        return divert(towards(min(targets, key=lambda c: distance(c, pos))))
+    action, next_cell = plan[i]
+    if next_cell not in owned and any(distance(next_cell, e.piece) <= 1 for e in enemies):
+        if trail:
+            return divert(towards(home, True))
+        # 沿己方地界绕开受阻的出口，避免原地反复选择同一条路线。
+        alternatives = [c for c in legal if c in owned or
+                        all(distance(c, e.piece) > 1 for e in enemies)]
+        if not alternatives:
+            return divert(pos)
+        return divert(max(alternatives, key=lambda c: min(distance(c, e.piece) for e in enemies)))
+    me.ai_plan_index += 1
+    return action
+
+
+def divert_action(me, action):
+    me.ai_plan = None
+    me.ai_plan_index = me.ai_plan_loop_start = 0
+    return action
