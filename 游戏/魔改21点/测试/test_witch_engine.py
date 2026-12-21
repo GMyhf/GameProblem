@@ -570,7 +570,7 @@ class SettlementTests(unittest.TestCase):
             p.carrots = 10
             p.busted = False
             p.alive = True
-            p.elimination_round = None
+            p.eliminated_round = None
             p.elimination_seq = None
         game.round_no = 1
         game.marker = 0
@@ -618,6 +618,19 @@ class SettlementTests(unittest.TestCase):
         self.assertEqual(game.phase, "game_over")
         self.assertEqual(game.winners, [3])
         self.assertEqual([p.alive for p in game.players], [False, False, False, True])
+
+    def test_eliminated_round_recorded_in_snapshot(self) -> None:
+        game = self._prepare(seed=34)
+        game.round_no = 3
+        game.players[0].carrots = 1
+        for p in game.players[1:]:
+            p.points_base = 10
+        game._settle_round()
+        self.assertFalse(game.players[0].alive)
+        self.assertEqual(game.players[0].eliminated_round, 3)
+        snap = game.snapshot_state()["players"]
+        self.assertEqual(snap[0]["eliminated_round"], 3)
+        self.assertIsNone(snap[1]["eliminated_round"])
 
     def test_all_remaining_eliminated_are_co_winners(self) -> None:
         game = self._prepare(seed=33)

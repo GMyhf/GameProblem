@@ -2137,7 +2137,7 @@ class WitchGame:
 
     def _eliminate(self, p: Player) -> None:
         p.alive = False
-        p.elimination_round = self.round_no
+        p.eliminated_round = self.round_no
         p.elimination_seq = self.elimination_counter
         self.elimination_counter += 1
         for bid in p.boons:
@@ -2155,12 +2155,12 @@ class WitchGame:
             if p.index in winners:
                 self.final_ranks[p.index] = 1
             else:
-                effective = p.elimination_round if p.elimination_round is not None else float("inf")
+                effective = p.eliminated_round if p.eliminated_round is not None else float("inf")
                 greater = 0
                 for q in self.players:
                     if q is p:
                         continue
-                    q_eff = float("inf") if q.index in winners else (q.elimination_round if q.elimination_round is not None else float("inf"))
+                    q_eff = float("inf") if q.index in winners else (q.eliminated_round if q.eliminated_round is not None else float("inf"))
                     if q_eff > effective:
                         greater += 1
                 self.final_ranks[p.index] = 1 + greater
